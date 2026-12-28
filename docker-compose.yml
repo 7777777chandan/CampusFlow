@@ -1,0 +1,31 @@
+# Local development: `docker compose up -d db` starts only the database,
+# `docker compose up --build` starts the database and the API together.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: campusflow
+      POSTGRES_PASSWORD: campusflow
+      POSTGRES_DB: campusflow
+    ports: ["5432:5432"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Creates the separate campusflow_test database on first start.
+      - ./scripts/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campusflow"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://campusflow:campusflow@db:5432/campusflow
+      JWT_SECRET: local-development-secret-do-not-use-in-production
+    ports: ["3000:3000"]
+
+volumes:
+  db-data:
